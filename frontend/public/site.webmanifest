@@ -1,0 +1,22 @@
+{
+  "id": "/",
+  "name": "webWithService — Website Development",
+  "short_name": "webWithService",
+  "description": "Custom website development for businesses, e-commerce and web apps.",
+  "lang": "en-IN",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#3267e9",
+  "categories": ["business", "productivity"],
+  "icons": [
+    {
+      "src": "/file.svg",
+      "type": "image/svg+xml",
+      "sizes": "any",
+      "purpose": "any maskable"
+    }
+  ]
+}
