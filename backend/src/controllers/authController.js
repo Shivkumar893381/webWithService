@@ -1,8 +1,8 @@
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto'
 import jwt from 'jsonwebtoken'
-import nodemailer from 'nodemailer'
 import { z } from 'zod'
 import AdminLoginCode from '../models/AdminLoginCode.js'
+import { getOtpEmailConfigurationError, getOtpEmailProvider, sendOtpEmail } from '../utils/otpEmail.js'
 
 const emailSchema = z.string().trim().email().transform((value) => value.toLowerCase())
 const otpSchema = z.object({
@@ -12,19 +12,6 @@ const otpSchema = z.object({
 
 function hashCode(email, code) {
   return createHmac('sha256', process.env.JWT_SECRET).update(`${email}:${code}`).digest('hex')
-}
-
-function createMailer() {
-  const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SMTP_FROM } = process.env
-  if (!SMTP_HOST || SMTP_HOST === 'smtp.example.com' || !SMTP_PORT || !SMTP_USER || !SMTP_PASSWORD || !SMTP_FROM) {
-    throw new Error('Email delivery is not configured.')
-  }
-  return nodemailer.createTransport({
-    host: SMTP_HOST,
-    port: Number(SMTP_PORT),
-    secure: Number(SMTP_PORT) === 465,
-    auth: { user: SMTP_USER, pass: SMTP_PASSWORD },
-  })
 }
 
 export async function requestOtp(req, res, next) {
@@ -37,18 +24,8 @@ export async function requestOtp(req, res, next) {
     if (email !== adminEmail) {
       return res.json({ message: 'If this email is authorized, a sign-in code has been sent.' })
     }
-    if (
-      !process.env.SMTP_HOST ||
-      process.env.SMTP_HOST === 'smtp.example.com' ||
-      !process.env.SMTP_PORT ||
-      !process.env.SMTP_USER ||
-      !process.env.SMTP_PASSWORD ||
-      !process.env.SMTP_FROM
-    ) {
-      return res.status(503).json({
-        message: 'Email delivery is not configured. Set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD and SMTP_FROM in backend/.env.',
-      })
-    }
+    const configError = getOtpEmailConfigurationError()
+    if (configError) return res.status(503).json({ message: configError })
 
     const code = String(randomInt(100000, 1000000))
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000)
@@ -59,22 +36,18 @@ export async function requestOtp(req, res, next) {
     )
 
     try {
-      await createMailer().sendMail({
-        from: process.env.SMTP_FROM,
-        to: email,
-        subject: 'Your webWithService admin sign-in code',
-        text: `Your webWithService admin sign-in code is ${code}. It expires in 10 minutes and can only be used once.`,
-      })
+      await sendOtpEmail({ to: email, code })
     } catch (error) {
       await AdminLoginCode.deleteOne({ email })
       console.error('Admin OTP email delivery failed:', {
-        code: error.code,
+        provider: getOtpEmailProvider(),
+        code: error.code || error.cause?.code,
         responseCode: error.responseCode,
       })
       return res.status(502).json({
         message: error.code === 'EDNS'
           ? "SMTP hostname could not be resolved. Check SMTP_HOST for a typo and use your provider's real SMTP hostname."
-          : 'Could not send the sign-in code. Check SMTP host, port, credentials, sender address, and backend logs.',
+          : 'Could not send the sign-in code. Check email provider settings and backend logs.',
       })
     }
 
