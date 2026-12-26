@@ -22,11 +22,12 @@ import {
   videoPath,
   buildVideoSchema,
 } from '../src/config/site.js'
+import { resolveSiteUrl } from './site-url.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const dist = join(root, 'dist')
 const env = { ...loadEnv('production', root, 'VITE_'), ...Object.fromEntries(Object.entries(process.env).filter(([k]) => k.startsWith('VITE_'))) }
-const siteUrl = (env.VITE_SITE_URL || BRAND.defaultSiteUrl).replace(/\/+$/, '')
+const siteUrl = (resolveSiteUrl(env) || BRAND.defaultSiteUrl).replace(/\/+$/, '')
 const phone = (env.VITE_WHATSAPP_NUMBER || '').replace(/\D/g, '')
 const email = (env.VITE_CONTACT_EMAIL || '').trim()
 const today = new Date().toISOString().slice(0, 10)
@@ -35,7 +36,7 @@ if (!existsSync(join(dist, 'index.html'))) {
   console.error('dist/index.html not found. Run "vite build" first.')
   process.exit(1)
 }
-if (!env.VITE_SITE_URL) {
+if (!resolveSiteUrl(env)) {
   console.warn(`\n⚠  VITE_SITE_URL is not set — using ${siteUrl}. Set your real domain before deploying!\n`)
 }
 
@@ -100,7 +101,12 @@ function bodyFor(route) {
   return parts.join('\n      ')
 }
 
-const template = readFileSync(join(dist, 'index.html'), 'utf8')
+const origins = ['https://res.cloudinary.com']
+if (env.VITE_API_URL) origins.push(new URL(env.VITE_API_URL).origin)
+const template = readFileSync(join(dist, 'index.html'), 'utf8').replace(
+  '</head>',
+  `  ${origins.map((o) => `<link rel="preconnect" href="${o}"${o.includes('cloudinary') ? '' : ' crossorigin'} />`).join('\n    ')}\n  </head>`,
+)
 
 function render(route, opts) {
   let html = template
@@ -121,7 +127,8 @@ function write(relPath, content) {
 // Videos come from the live API so every video gets its own static page
 let videos = []
 try {
-  const api = env.VITE_API_URL || 'http://localhost:5001/api'
+  let api = (env.VITE_API_URL || 'http://localhost:5001/api').trim().replace(/\/+$/, '')
+  if (!api.endsWith('/api')) api += '/api'
   const res = await fetch(`${api}/media`, { signal: AbortSignal.timeout(60000) })
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
   videos = (await res.json()).media

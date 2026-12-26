@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { Meta } from './common'
-import { getWhatsAppLink } from './config/whatsapp'
+import { readCache, writeCache } from './cache'
+import { getWhatsAppLink } from './config/env'
 import { API, SITE_URL } from './config/env'
 import { getRoute, videoPath, buildVideoSchema } from './config/site'
 
@@ -9,14 +10,14 @@ export const MediaContext = createContext([])
 const LoadingContext = createContext(true)
 
 export function MediaProvider({ children }) {
-  const [media, setMedia] = useState([])
+  const [media, setMedia] = useState(() => readCache('media'))
   const [loading, setLoading] = useState(true)
   const admin = useLocation().pathname.startsWith('/admin')
   useEffect(() => {
     if (admin) return
     fetch(`${API}/media`)
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
-      .then((d) => setMedia(d.media))
+      .then((d) => { setMedia(d.media); writeCache('media', d.media) })
       .catch((e) => console.error('Could not load previews:', e))
       .finally(() => setLoading(false))
   }, [admin])

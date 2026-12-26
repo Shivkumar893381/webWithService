@@ -1,5 +1,5 @@
 import { cloneElement, isValidElement, useId } from 'react'
-import { WHATSAPP_NUMBER, CONTACT_EMAIL } from './config/whatsapp'
+import { WHATSAPP_NUMBER, CONTACT_EMAIL } from './config/env'
 import { SITE_URL } from './config/env'
 import { BRAND, getRoute, buildOrganizationSchema, buildWebsiteSchema, buildBreadcrumbSchema } from './config/site'
 

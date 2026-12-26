@@ -1,4 +1,4 @@
-import 'dotenv/config'
+import './config/env.js'
 import express from 'express'
 import cors from 'cors'
 import helmet from 'helmet'
@@ -20,11 +20,16 @@ if (!process.env.ADMIN_EMAIL) {
   process.exit(1)
 }
 
+if (!process.env.ADMIN_PASSWORD || process.env.ADMIN_PASSWORD.length < 8) {
+  console.error('Server startup failed: ADMIN_PASSWORD must be set and be at least 8 characters long.')
+  process.exit(1)
+}
+
 const app = express()
 const PORT = process.env.PORT || 5001
 const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
   .split(',')
-  .map((x) => x.trim().replace(/\/$/, ''))
+  .map((x) => x.trim().replace(/\/+$/, ''))
   .filter(Boolean)
 
 // Needed when deployed behind a reverse proxy / platform (Render, Railway, Nginx...)
@@ -36,6 +41,7 @@ app.use(
   cors({
     origin: (origin, callback) => {
       if (!origin || allowedOrigins.includes(origin)) return callback(null, true)
+      console.warn(`CORS blocked ${origin}. Add this exact URL to CLIENT_URL.`)
       const err = new Error('Origin not allowed by CORS')
       err.status = 403
       return callback(err)
@@ -59,7 +65,10 @@ connectDB()
   .then(async () => {
     // Rebuilds media indexes after placement schema changes.
     await Media.syncIndexes()
-    const server = app.listen(PORT, () => console.log(`API Running on http://localhost:${PORT}`))
+    const server = app.listen(PORT, () => {
+      console.log(`API running on port ${PORT}`)
+      console.log(`Allowed frontend origins: ${allowedOrigins.join(', ')}`)
+    })
     server.requestTimeout = 2 * 60 * 60 * 1000
   })
   .catch((err) => {

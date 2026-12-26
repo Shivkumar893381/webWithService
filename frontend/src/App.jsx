@@ -1,8 +1,9 @@
 import { lazy, Suspense, useContext, useEffect, useState } from 'react'
 import { BrowserRouter, Routes, Route, Link, NavLink, useLocation, useParams } from 'react-router-dom'
 import { Meta, Field } from './common'
+import { readCache, writeCache } from './cache'
 import { MediaContext, MediaProvider, Hero, Showcase, VideoGrid, ProjectCard, VideosPage, VideoPage, Slider } from './videos'
-import { getWhatsAppLink, CONTACT_EMAIL } from './config/whatsapp'
+import { getWhatsAppLink, CONTACT_EMAIL } from './config/env'
 import { SITE_URL, API } from './config/env'
 import {
   BRAND, PRICING, PRICING_DISCLAIMER, SERVICES, WEBSITE_TYPES, PROJECTS, FAQS,
@@ -424,7 +425,7 @@ function Work() {
 }
 
 function Themes() {
-  const [themes, setThemes] = useState([])
+  const [themes, setThemes] = useState(() => readCache('themes'))
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
 
@@ -434,6 +435,7 @@ function Themes() {
         const data = await response.json()
         if (!response.ok) throw new Error(data.message || 'Could not load themes.')
         setThemes(data.themes)
+        writeCache('themes', data.themes)
       })
       .catch((err) => setError(err.message || 'Could not load themes.'))
       .finally(() => setLoading(false))
@@ -450,7 +452,7 @@ function Themes() {
       <section className="section">
         <div className="container">
           {error && <div className="error-msg">{error}</div>}
-          {loading ? (
+          {loading && !themes.length ? (
             <p className="empty-state">Loading themes...</p>
           ) : themes.length ? (
             <div className="theme-grid">

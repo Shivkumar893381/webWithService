@@ -30,6 +30,7 @@ export async function listThemes(req, res, next) {
   try {
     const query = req.adminId ? {} : { isActive: true }
     const themes = await Theme.find(query).sort({ createdAt: -1 }).lean()
+    res.set('Cache-Control', req.adminId ? 'no-store' : 'public, max-age=60, stale-while-revalidate=300')
     res.json({ themes })
   } catch (error) {
     next(error)

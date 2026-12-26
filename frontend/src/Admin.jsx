@@ -1,57 +1,44 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Routes, Route, Link, useNavigate } from 'react-router-dom'
 import { Meta, Field } from './common'
-import { getWhatsAppLink } from './config/whatsapp'
+import { getWhatsAppLink } from './config/env'
 import { API } from './config/env'
 import { VIDEO_PLACEMENTS, mediaPlacements } from './config/site'
 
+// Clear messages for network, CORS and sleeping-server problems
+async function postAuth(path, body) {
+  let response
+  try {
+    response = await fetch(`${API}/auth/${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+  } catch {
+    throw new Error(`Cannot reach the server (${API}). Check VITE_API_URL on the frontend and CLIENT_URL on the backend.`)
+  }
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(data.message || `Request failed (HTTP ${response.status}).`)
+  return data
+}
+
 function Login() {
   const [email, setEmail] = useState('')
-  const [code, setCode] = useState('')
-  const [step, setStep] = useState('email')
+  const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [message, setMessage] = useState('')
   const nav = useNavigate()
 
-  async function requestCode(e) {
-    e.preventDefault()
-    setError('')
-    setMessage('')
-    setLoading(true)
-    try {
-      const r = await fetch(`${API}/auth/request-otp`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email }),
-      })
-      const d = await r.json()
-      if (!r.ok) throw new Error(d.message || 'Could not send a sign-in code.')
-      setStep('code')
-      setMessage(d.message)
-    } catch (err) {
-      setError(err.message || 'Could not send a sign-in code.')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  async function verifyCode(e) {
+  async function login(e) {
     e.preventDefault()
     setError('')
     setLoading(true)
     try {
-      const r = await fetch(`${API}/auth/verify-otp`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, code }),
-      })
-      const d = await r.json()
-      if (!r.ok) throw new Error(d.message || 'Could not verify the sign-in code.')
+      const d = await postAuth('login', { email, password })
       localStorage.setItem('adminToken', d.token)
       nav('/admin/dashboard')
     } catch (err) {
-      setError(err.message || 'Could not verify the sign-in code.')
+      setError(err.message || 'Could not sign in.')
     } finally {
       setLoading(false)
     }
@@ -60,48 +47,21 @@ function Login() {
     <>
       <Meta title="Admin Login | webWithService" noindex />
       <section className="admin-page">
-        <form className="admin-card" onSubmit={step === 'email' ? requestCode : verifyCode}>
+        <form className="admin-card" onSubmit={login}>
           <span className="eyebrow">PRIVATE AREA</span>
           <h1>Admin login</h1>
-          <p>Sign in with a one-time code sent to your admin email.</p>
+          <p>Sign in with your admin email and password.</p>
           {error && <div className="error-msg">{error}</div>}
-          {message && <div className="success-msg">{message}</div>}
           <Field label="Email">
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required disabled={step === 'code'} />
+            <input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
           </Field>
-          {step === 'code' && (
-            <Field label="6-digit sign-in code">
-              <input
-                type="text"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                pattern="[0-9]{6}"
-                maxLength="6"
-                value={code}
-                onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                required
-              />
-            </Field>
-          )}
-          {step === 'email' ? (
-            <button className="btn btn-primary full-btn" disabled={loading}>
-              {loading ? 'Sending code...' : 'Email me a sign-in code ↗'}
-            </button>
-          ) : (
-            <>
-              <button className="btn btn-primary full-btn" disabled={loading}>
-                {loading ? 'Verifying...' : 'Verify & sign in ↗'}
-              </button>
-              <button
-                type="button"
-                className="btn btn-light full-btn"
-                disabled={loading}
-                onClick={requestCode}
-              >
-                Send a new code
-              </button>
-            </>
-          )}
+          <Field label="Password">
+            <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          </Field>
+          {loading && <p>The first request can take up to a minute while the server wakes up.</p>}
+          <button className="btn btn-primary full-btn" disabled={loading}>
+            {loading ? 'Signing in...' : 'Sign in ↗'}
+          </button>
         </form>
       </section>
     </>

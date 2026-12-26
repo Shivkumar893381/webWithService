@@ -5,7 +5,7 @@ React + Vite + Tailwind CSS frontend and Express + MongoDB backend for a develop
 ## Setup
 
 1. Copy `frontend/.env.example` to `frontend/.env` and set your WhatsApp number (country code + number, digits only).
-2. Copy `backend/.env.example` to `backend/.env` and set MongoDB URI, a long random JWT secret, admin email, SMTP credentials and Cloudinary credentials.
+2. Copy `backend/.env.example` to `backend/.env` and set MongoDB URI, a long random JWT secret, admin email, admin password and Cloudinary credentials.
 3. Install dependencies in both folders: `npm install`.
 4. Start backend: from `backend`, run `npm run dev`.
 5. Start frontend: from `frontend`, run `npm run dev`.
@@ -19,13 +19,13 @@ Admin preview manager: http://localhost:5173/admin/media
 
 ## Admin themes and sign-in
 
-The public `/themes` page lists active themes. Sign in at `/admin/login` with the email configured as `ADMIN_EMAIL`; a one-time code is emailed through the configured SMTP or Brevo service. Codes expire after 10 minutes, can only be used once, and allow at most five incorrect attempts. Authenticated admins can manage themes at `/admin/themes`, including title, category, description, tags, live-preview URL, visibility and image. Theme images are uploaded to the `webwithservice/themes` folder in Cloudinary (JPG, PNG, WEBP or GIF; maximum 5 MB).
+Sign in at `/admin/login` with `ADMIN_EMAIL` and `ADMIN_PASSWORD` from the backend environment. A session lasts 8 hours.
+
+The public `/themes` page lists active themes. Signed-in admins can manage themes at `/admin/themes`, including title, category, description, tags, live-preview URL, visibility and image. Theme images are uploaded to the `webwithservice/themes` folder in Cloudinary (JPG, PNG, WEBP or GIF; maximum 5 MB).
 
 Manage homepage and project previews at `/admin/media`. Each uploaded video can be assigned to multiple places: Home's Hero, the Preview section on Home, My Work's project showcase, and any combination of project pages. Previews appear as thumbnails in project cards and play on the hero or relevant project detail pages. They never autoplay or preload the video file. Video uploads stream to Cloudinary in chunks (up to 2 GB); thumbnails are limited to 5 MB. Admins can publish, hide, replace or delete each preview. The homepage's “Explore services” button scrolls only when clicked.
 
-For local development, set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` and `SMTP_FROM`. To send OTPs through Brevo's HTTPS API instead of SMTP, set `OTP_EMAIL_PROVIDER=brevo`, `BREVO_API_KEY` and `BREVO_FROM` in the backend environment. `BREVO_FROM` must be a verified sender in Brevo; authenticating your own domain is recommended for reliable delivery. The default provider is `smtp`, so existing local SMTP setups continue to work. Also set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET`. Keep all credentials on the backend; do not add them to frontend environment variables.
-
-Use the real SMTP server for your mail provider, not the sample `smtp.example.com` value. For Gmail, use `smtp.gmail.com`, port `587`, and a Google app password as `SMTP_PASSWORD`.
+Set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET` in the backend environment. Keep all credentials on the backend.
 
 ## Website media
 
@@ -33,17 +33,16 @@ Sign in to the admin and add a video preview at `/admin/media`; select every hom
 
 Edit project titles, descriptions and tags in `frontend/src/App.jsx`.
 
-## Deploy notes
+## Deploy (backend on Render, frontend on Vercel or Render)
 
-- **Build command:** `npm run build` (inside `frontend`). It runs `vite build` and then `scripts/prerender.mjs`, which creates a real HTML file for every page plus `sitemap.xml`, `robots.txt` and `llms.txt` using your domain. Publish the `dist` folder.
-- **Set `VITE_SITE_URL`** to your real live domain (e.g. `https://webwithshiv.com`) in your hosting dashboard *before* building. Without it canonical links, sitemap and structured data point to the placeholder domain.
-- **Env vars:** `VITE_API_URL`, `VITE_WHATSAPP_NUMBER`, `VITE_SITE_URL` and `VITE_CONTACT_EMAIL` are read at *build time*. If `VITE_WHATSAPP_NUMBER` is empty, WhatsApp links will not open a chat.
-- **Hosting:** `frontend/vercel.json` (Vercel) and `frontend/public/_redirects` + `_headers` (Netlify) are included. They serve the pre-rendered pages, route `/admin/*` to `app.html` and return a real 404 for unknown URLs. On other hosts, serve `app.html` for `/admin/*` and `404.html` with status 404 for everything else.
-- **Behind a proxy:** the backend sets `trust proxy` to 1 so rate limiting sees real visitor IPs (Render, Railway, Nginx, etc.). Set `TRUST_PROXY=0` only if the API is exposed directly to the internet.
-- **Large video uploads:** the backend accepts chunk-streamed video uploads up to 2 GB and allows up to two hours per request. Configure any hosting proxy/load balancer to allow 2 GB request bodies and matching upload timeouts; Cloudinary account limits also apply.
-- **JWT_SECRET** must be at least 32 characters, otherwise the server refuses to start.
-- **Spam protection:** enquiries are limited to 8 per hour per IP, and the form has a hidden honeypot field.
-- `/admin` is disallowed in `robots.txt` and the admin pages send `noindex`.
+1. **Render (backend):** Root Directory `backend`, build `npm ci`, start `npm start`, add the keys from `backend/.env.example`.
+2. **Frontend on Vercel:** Root Directory `frontend`, add the keys from `frontend/.env.example`, deploy.
+   **Frontend on Render:** Static Site, Root Directory `frontend`, build `npm ci && npm run build`, publish `dist`, and add the rewrites listed in `render.yaml` (without them `/admin/login` gives 404).
+3. Set `CLIENT_URL` on the backend to the exact frontend URL(s), then redeploy the backend.
+4. If login fails, check the Render logs.
+
+Free Render services sleep when idle, so the first request can take about a minute.
+The backend needs a normal Node server (Render, Railway, VPS); it is not set up for Vercel serverless functions.
 
 ## Editing content, prices and SEO text
 
